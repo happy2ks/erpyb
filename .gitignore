@@ -1,0 +1,10 @@
+# 编译产物（不提交，可用 dotnet build 重新生成）
+bin/
+obj/
+
+# 调试与临时文件
+*.pdb
+*.tmp
+*.user
+*.suo
+.vs/
