@@ -37,12 +37,14 @@ namespace ErpTj26
 
         private void InitializeUi()
         {
-            Text = "业种卖区报表生成";
+            Text = "ERP月度报表生成";
             ClientSize = new Size(680, 250);
             Font = new Font("微软雅黑", 9F);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+            catch { }
 
             // 第 1 行：百货柜组收付存月报（0219.xlsx）
             var lbl1 = new Label { Text = "百货柜组收付存月报：", Location = new Point(20, 23), AutoSize = true };

@@ -6,6 +6,7 @@
     <LangVersion>7.3</LangVersion>
     <AssemblyName>erptj26</AssemblyName>
     <RootNamespace>ErpTj26</RootNamespace>
+    <ApplicationIcon>ERP月度报表生成.ico</ApplicationIcon>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
