@@ -50,19 +50,19 @@ namespace ErpTj26
             var lbl1 = new Label { Text = "百货柜组收付存月报：", Location = new Point(20, 23), AutoSize = true };
             _txt0219 = new TextBox { Location = new Point(230, 20), Width = 330, ReadOnly = true };
             var btn1 = new Button { Text = "选择…", Location = new Point(570, 18), Width = 80 };
-            btn1.Click += (s, e) => SelectFile(_txt0219, "选择百货柜组收付存月报");
+            btn1.Click += (s, e) => SelectFile(_txt0219, "选择百货柜组收付存月报", "柜组收付存报表");
 
             // 第 2 行：超市分类收付存月报（6219.xlsx）
             var lbl2 = new Label { Text = "超市分类收付存月报：", Location = new Point(20, 63), AutoSize = true };
             _txt6219 = new TextBox { Location = new Point(230, 60), Width = 330, ReadOnly = true };
             var btn2 = new Button { Text = "选择…", Location = new Point(570, 58), Width = 80 };
-            btn2.Click += (s, e) => SelectFile(_txt6219, "选择超市分类收付存月报");
+            btn2.Click += (s, e) => SelectFile(_txt6219, "选择超市分类收付存月报", "分类收付存报表");
 
             // 第 3 行：联销扣款汇总报表
             var lbl3 = new Label { Text = "联销扣款汇总报表：", Location = new Point(20, 103), AutoSize = true };
             _txtKouKuan = new TextBox { Location = new Point(230, 100), Width = 330, ReadOnly = true };
             var btn3 = new Button { Text = "选择…", Location = new Point(570, 98), Width = 80 };
-            btn3.Click += (s, e) => SelectFile(_txtKouKuan, "选择联销扣款汇总报表");
+            btn3.Click += (s, e) => SelectFile(_txtKouKuan, "选择联销扣款汇总报表", "联销扣款汇总报表");
 
             // 生成按钮
             _btnGenerate = new Button { Text = "生成报表数据", Location = new Point(20, 150), Width = 150, Height = 36 };
@@ -85,16 +85,40 @@ namespace ErpTj26
             Controls.Add(_btnGenerate); Controls.Add(_lblStatus); Controls.Add(lblHint);
         }
 
-        private void SelectFile(TextBox target, string title)
+        private void SelectFile(TextBox target, string title, string requiredText)
         {
             using (var dlg = new OpenFileDialog())
             {
                 dlg.Title = title;
                 dlg.Filter = "Excel 文件 (*.xlsx)|*.xlsx|所有文件 (*.*)|*.*";
-                if (dlg.ShowDialog(this) == DialogResult.OK)
+                if (dlg.ShowDialog(this) != DialogResult.OK)
                 {
-                    target.Text = dlg.FileName;
+                    return;
                 }
+
+                string path = dlg.FileName;
+                string titleText;
+                try
+                {
+                    titleText = ReportEngine.ReadTitleText(path);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this,
+                        "无法读取所选文件：\n" + ex.Message,
+                        "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                if (titleText == null || !titleText.Contains(requiredText))
+                {
+                    MessageBox.Show(this,
+                        "所选文件不正确：报表标题中未包含“" + requiredText + "”。\n\n请重新选择正确的文件。",
+                        "文件不匹配", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                target.Text = path;
             }
         }
 
@@ -173,6 +197,59 @@ namespace ErpTj26
         {
             byte[] data = File.ReadAllBytes(path);
             return new XSSFWorkbook(new MemoryStream(data));
+        }
+
+        // 读取工作表的标题相关文字（页眉 + 浮动文本框），用于选择文件时校验文件是否正确。
+        public static string ReadTitleText(string path)
+        {
+            XSSFWorkbook wb = OpenXlsx(path);
+            var sb = new System.Text.StringBuilder();
+
+            ISheet sheet = wb.GetSheetAt(0);
+
+            // 1) 页眉（左/中/右三部分）。如“柜组收付存报表”“分类收付存报表”在页眉居中段。
+            try
+            {
+                IHeader header = sheet.Header;
+                if (header != null)
+                {
+                    AppendTitlePart(sb, header.Center);
+                    AppendTitlePart(sb, header.Left);
+                    AppendTitlePart(sb, header.Right);
+                }
+            }
+            catch { }
+
+            // 2) 浮动文本框（shape）里的文字。如“联销扣款汇总报表”在文本框里，页眉为空。
+            try
+            {
+                var xss = sheet as XSSFSheet;
+                if (xss != null)
+                {
+                    XSSFDrawing drawing = xss.GetDrawingPatriarch();
+                    if (drawing != null)
+                    {
+                        foreach (XSSFShape shape in drawing.GetShapes())
+                        {
+                            var simple = shape as XSSFSimpleShape;
+                            if (simple != null)
+                            {
+                                AppendTitlePart(sb, simple.Text);
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return sb.ToString();
+        }
+
+        private static void AppendTitlePart(System.Text.StringBuilder sb, string s)
+        {
+            if (string.IsNullOrEmpty(s)) return;
+            if (sb.Length > 0) sb.Append('\n');
+            sb.Append(s);
         }
 
         // ============ 第一部分：汇总业种卖区表.xlsx ============
@@ -506,7 +583,7 @@ namespace ErpTj26
         {
             object v = GetCellValue(row, col);
             if (v == null) return "";
-            if (v is double d) return NumToStr(d);
+            if (v is double) return NumToStr((double)v);
             return v.ToString();
         }
 
@@ -524,7 +601,7 @@ namespace ErpTj26
         {
             string s;
             if (v == null) s = "";
-            else if (v is double d) s = NumToStr(d);
+            else if (v is double) s = NumToStr((double)v);
             else s = v.ToString();
 
             if (s.EndsWith(".0")) s = s.Substring(0, s.Length - 2);
@@ -535,8 +612,9 @@ namespace ErpTj26
         private static double? ParseMoney(object v)
         {
             if (v == null) return null;
-            if (v is double d)
+            if (v is double)
             {
+                double d = (double)v;
                 if (double.IsNaN(d) || double.IsInfinity(d)) return null;
                 return d;
             }
